@@ -117,8 +117,11 @@ async function requisitar(
 
   const headers: Record<string, string> = {
     Accept: "application/json",
-    "x-api-key": API_KEY,
   };
+
+  if (API_KEY) {
+    headers["x-api-key"] = API_KEY;
+  }
 
   const token = obterToken();
 

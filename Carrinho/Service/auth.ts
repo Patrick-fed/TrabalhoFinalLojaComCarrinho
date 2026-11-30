@@ -33,6 +33,82 @@ function ehNumeroFinito(valor: unknown): valor is number {
   return typeof valor === "number" && Number.isFinite(valor);
 }
 
+const ALFABETO_BASE64 =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+function decodificarUtf8(bytes: number[]): string {
+  let texto = "";
+  let indice = 0;
+
+  while (indice < bytes.length) {
+    const atual = bytes[indice];
+
+    if (atual < 0x80) {
+      texto += String.fromCharCode(atual);
+      indice += 1;
+    } else if (atual < 0xe0 && indice + 1 < bytes.length) {
+      texto += String.fromCharCode(
+        ((atual & 0x1f) << 6) | (bytes[indice + 1] & 0x3f)
+      );
+      indice += 2;
+    } else if (indice + 2 < bytes.length) {
+      texto += String.fromCharCode(
+        ((atual & 0x0f) << 12) |
+          ((bytes[indice + 1] & 0x3f) << 6) |
+          (bytes[indice + 2] & 0x3f)
+      );
+      indice += 3;
+    } else {
+      indice += 1;
+    }
+  }
+
+  return texto;
+}
+
+function decodificarBase64Url(valor: string): string {
+  const base64 = valor.replace(/-/g, "+").replace(/_/g, "/");
+  const bytes: number[] = [];
+
+  for (let indice = 0; indice < base64.length; indice += 4) {
+    const c1 = ALFABETO_BASE64.indexOf(base64[indice]);
+    const c2 = ALFABETO_BASE64.indexOf(base64[indice + 1] ?? "=");
+    const c3 = ALFABETO_BASE64.indexOf(base64[indice + 2] ?? "=");
+    const c4 = ALFABETO_BASE64.indexOf(base64[indice + 3] ?? "=");
+
+    if (c1 < 0 || c2 < 0) {
+      break;
+    }
+
+    bytes.push((c1 << 2) | (c2 >> 4));
+
+    if (c3 >= 0) {
+      bytes.push(((c2 & 0x0f) << 4) | (c3 >> 2));
+    }
+
+    if (c4 >= 0) {
+      bytes.push(((c3 & 0x03) << 6) | c4);
+    }
+  }
+
+  return decodificarUtf8(bytes);
+}
+
+function decodificarToken(token: string): Record<string, unknown> | null {
+  const partes = token.split(".");
+
+  if (partes.length < 2) {
+    return null;
+  }
+
+  try {
+    const dados: unknown = JSON.parse(decodificarBase64Url(partes[1]));
+    return ehRegistro(dados) ? dados : null;
+  } catch {
+    return null;
+  }
+}
+
 function mensagemServidor(dados: unknown): string | null {
   if (!ehRegistro(dados) || typeof dados.erro !== "string") {
     return null;
@@ -87,8 +163,11 @@ async function requisitar(
 ): Promise<RespostaHttp> {
   const headers: Record<string, string> = {
     Accept: "application/json",
-    "x-api-key": API_KEY,
   };
+
+  if (API_KEY) {
+    headers["x-api-key"] = API_KEY;
+  }
 
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -153,7 +232,7 @@ function converterConta(valor: unknown): Conta {
   };
 }
 
-function converterRespostaLogin(valor: unknown): Conta {
+function converterRespostaLogin(valor: unknown, email: string): Conta {
   if (!ehRegistro(valor)) {
     throw criarErro("resposta_invalida", obterMensagemErro("resposta_invalida"));
   }
@@ -164,7 +243,22 @@ function converterRespostaLogin(valor: unknown): Conta {
     throw criarErro("resposta_invalida", obterMensagemErro("resposta_invalida"));
   }
 
-  const conta = converterConta(usuario);
+  let conta: Conta;
+
+  if (usuario !== undefined) {
+    conta = converterConta(usuario);
+  } else {
+    const dadosToken = decodificarToken(token);
+
+    if (!dadosToken) {
+      throw criarErro(
+        "resposta_invalida",
+        obterMensagemErro("resposta_invalida")
+      );
+    }
+
+    conta = converterConta({ ...dadosToken, email });
+  }
 
   return { ...conta, token: token.trim() };
 }
@@ -200,7 +294,7 @@ async function solicitarLogin(credenciais: Credenciais): Promise<Conta> {
     falhar(resposta, "login");
   }
 
-  const conta = converterRespostaLogin(resposta.dados);
+  const conta = converterRespostaLogin(resposta.dados, email);
   await salvarSessao(conta);
 
   return conta;

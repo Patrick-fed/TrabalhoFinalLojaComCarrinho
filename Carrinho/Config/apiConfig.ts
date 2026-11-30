@@ -1,18 +1,9 @@
-function obterVariavel(nome: string): string {
-  const valor = process.env[nome];
+const URL_PADRAO = "https://loja-api-wheat.vercel.app";
 
-  if (!valor || valor.trim().length === 0) {
-    throw new Error(
-      `Configuração da API ausente: ${nome}. Crie o arquivo Carrinho/.env a partir de Carrinho/.env.example.`
-    );
-  }
+export const API_URL = (
+  process.env.EXPO_PUBLIC_API_URL?.trim() || URL_PADRAO
+).replace(/\/+$/, "");
 
-  return valor.trim();
-}
+export const API_RENDER = /onrender\.com$/i.test(API_URL);
 
-export const API_URL = obterVariavel("EXPO_PUBLIC_API_URL").replace(
-  /\/+$/,
-  ""
-);
-
-export const API_KEY = obterVariavel("EXPO_PUBLIC_API_KEY");
+export const API_KEY = process.env.EXPO_PUBLIC_API_KEY?.trim() ?? "";

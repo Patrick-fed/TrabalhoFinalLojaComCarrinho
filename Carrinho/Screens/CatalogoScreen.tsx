@@ -42,14 +42,7 @@ type CabecalhoProps = {
   aoAbrirCarrinho: () => void;
 };
 
-function Cabecalho({
-  email,
-  saindo,
-  erroLogout,
-  quantidadeCarrinho,
-  aoSair,
-  aoAbrirCarrinho,
-}: CabecalhoProps) {
+function Cabecalho({ email, saindo, erroLogout, quantidadeCarrinho, aoSair, aoAbrirCarrinho,}: CabecalhoProps) {
   const { preferencia, tema, cores, alternarPreferencia } = useTema();
   const estilos = useMemo(() => criarEstilos(cores), [cores]);
 

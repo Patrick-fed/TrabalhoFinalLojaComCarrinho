@@ -50,7 +50,7 @@ export async function salvarSessao(conta: Conta): Promise<void> {
   try {
     await AsyncStorage.setItem(CHAVE_CONTA, JSON.stringify(conta));
   } catch {
-    // Falha de persistência não impede a sessão em memória.
+   
   }
 }
 
@@ -91,7 +91,7 @@ export async function limparSessao(): Promise<void> {
   try {
     await AsyncStorage.removeItem(CHAVE_CONTA);
   } catch {
-    // Sem sessão em memória mesmo que a remoção falhe.
+    
   }
 }
 

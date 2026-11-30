@@ -226,8 +226,11 @@ async function requisitar(
 ): Promise<unknown> {
   const headers: Record<string, string> = {
     Accept: "application/json",
-    "x-api-key": API_KEY,
   };
+
+  if (API_KEY) {
+    headers["x-api-key"] = API_KEY;
+  }
 
   const token = opcoes.comToken === false ? null : obterToken();
 
@@ -330,10 +333,45 @@ export async function registrarCompra(
       method: "POST",
       body: { usuarioId: usuarioIdLimpo, formaPagamento },
       signal,
-      comToken: false,
     },
     "finalizacao"
   );
 
-  return converterCompra(dados, usuarioIdLimpo);
+  if (
+    ehRegistro(dados) &&
+    ehNumeroFinito(dados.id) &&
+    Array.isArray(dados.itens)
+  ) {
+    return converterCompra(dados, usuarioIdLimpo);
+  }
+
+  if (
+    !ehRegistro(dados) ||
+    typeof dados.status !== "string" ||
+    dados.status.trim().length === 0
+  ) {
+    throw erroFormatoInesperado("finalizacao");
+  }
+
+  const status = dados.status.trim().toLowerCase();
+  const lista = await requisitar(
+    ROTAS.comprasPorUsuario(usuarioIdLimpo),
+    { method: "GET", signal },
+    "finalizacao"
+  );
+
+  if (!Array.isArray(lista)) {
+    throw erroFormatoInesperado("finalizacao");
+  }
+
+  const compras = lista
+    .map((item) => converterCompra(item, usuarioIdLimpo))
+    .filter((compra) => compra.status.trim().toLowerCase() === status);
+  const compra = compras[compras.length - 1];
+
+  if (!compra) {
+    throw erroFormatoInesperado("finalizacao");
+  }
+
+  return compra;
 }

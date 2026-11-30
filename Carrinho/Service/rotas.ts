@@ -10,17 +10,17 @@ export const ROTAS = {
   categorias: `${API_URL}/categorias`,
   formasPagamento: `${API_URL}/formas-pagamento`,
 
-  carrinho: (usuarioId: string) =>
-    `${API_URL}/carrinho/${usuarioId}`,
+  carrinho: `${API_URL}/carrinho`,
 
-  itensCarrinho: (usuarioId: string) =>
-    `${API_URL}/carrinho/${usuarioId}/itens`,
+  itensCarrinho: `${API_URL}/carrinho/itens`,
 
-  itemCarrinho: (usuarioId: string, produtoId: number) =>
-    `${API_URL}/carrinho/${usuarioId}/itens/${produtoId}`,
+  itemCarrinho: (produtoId: number) =>
+    `${API_URL}/carrinho/itens/${produtoId}`,
 
   compras: `${API_URL}/compras`,
 
-  compraPorId: (id: number) =>
-    `${API_URL}/compras/${id}`,
+  comprasPorUsuario: (usuarioId: string) =>
+    `${API_URL}/compras?usuarioId=${encodeURIComponent(usuarioId)}`,
+
+  compraPorId: (id: number) => `${API_URL}/compras/${id}`,
 };

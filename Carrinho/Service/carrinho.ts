@@ -1,4 +1,4 @@
-import { API_KEY } from "../Config/apiConfig";
+import { API_KEY, API_RENDER } from "../Config/apiConfig";
 import { MENSAGENS_ERRO_CARRINHO } from "../Constants/mensagensCarrinho";
 import type { ErroCarrinho } from "../Types/carrinho";
 import type { Carrinho, ItemCarrinho } from "../Types/types";
@@ -113,11 +113,17 @@ function converterCarrinho(
 
   const { usuarioId, itens, quantidadeTotal, total } = valor;
 
+  const usuarioNormalizado =
+    typeof usuarioId === "string"
+      ? usuarioId.trim()
+      : ehNumeroFinito(usuarioId)
+        ? String(usuarioId)
+        : "";
+
   if (
-    typeof usuarioId !== "string" ||
-    usuarioId.trim().length === 0 ||
+    usuarioNormalizado.length === 0 ||
     (usuarioIdEsperado !== undefined &&
-      usuarioId.trim() !== usuarioIdEsperado) ||
+      usuarioNormalizado !== usuarioIdEsperado) ||
     !Array.isArray(itens) ||
     !ehNumeroFinito(quantidadeTotal) ||
     quantidadeTotal < 0 ||
@@ -128,7 +134,7 @@ function converterCarrinho(
   }
 
   return {
-    usuarioId: usuarioId.trim(),
+    usuarioId: usuarioNormalizado,
     itens: itens.map(converterItem),
     quantidadeTotal,
     total,
@@ -141,8 +147,11 @@ async function requisitar(
 ): Promise<unknown> {
   const headers: Record<string, string> = {
     Accept: "application/json",
-    "x-api-key": API_KEY,
   };
+
+  if (API_KEY) {
+    headers["x-api-key"] = API_KEY;
+  }
 
   const token = obterToken();
 
@@ -221,7 +230,7 @@ export async function buscarCarrinho(
   usuarioId: string,
   signal?: AbortSignal
 ): Promise<Carrinho> {
-  const dados = await requisitar(ROTAS.carrinho(usuarioId), {
+  const dados = await requisitar(ROTAS.carrinho, {
     method: "GET",
     signal,
   });
@@ -238,7 +247,7 @@ export async function adicionarItem(
   validarQuantidade(quantidade);
 
   return executarMutacao(
-    ROTAS.itensCarrinho(usuarioId),
+    ROTAS.itensCarrinho,
     {
       method: "POST",
       body: { produtoId, quantidade },
@@ -256,8 +265,20 @@ export async function atualizarQuantidade(
 ): Promise<Carrinho> {
   validarQuantidade(quantidade);
 
+  if (API_RENDER) {
+    return executarMutacao(
+      ROTAS.itensCarrinho,
+      {
+        method: "POST",
+        body: { produtoId, quantidade },
+        signal,
+      },
+      usuarioId
+    );
+  }
+
   return executarMutacao(
-    ROTAS.itemCarrinho(usuarioId, produtoId),
+    ROTAS.itemCarrinho(produtoId),
     {
       method: "PUT",
       body: { quantidade },
@@ -273,7 +294,7 @@ export async function removerItem(
   signal?: AbortSignal
 ): Promise<Carrinho> {
   return executarMutacao(
-    ROTAS.itemCarrinho(usuarioId, produtoId),
+    ROTAS.itemCarrinho(produtoId),
     {
       method: "DELETE",
       signal,
@@ -287,7 +308,7 @@ export async function limparCarrinho(
   signal?: AbortSignal
 ): Promise<Carrinho> {
   return executarMutacao(
-    ROTAS.carrinho(usuarioId),
+    ROTAS.carrinho,
     {
       method: "DELETE",
       signal,
